@@ -1,4 +1,4 @@
-FROM python:3.11-slim AS base
+FROM python:3.15-slim AS base
 
 LABEL org.opencontainers.image.source="https://github.com/tylerbcrawford/subgeneratorr" \
       org.opencontainers.image.description="Subgeneratorr CLI — headless batch subtitle generation for Plex, Jellyfin, and Emby (Deepgram Nova-3 or local Whisper)" \
