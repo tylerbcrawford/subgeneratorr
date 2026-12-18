@@ -1,2 +1,2 @@
 deepgram-sdk==7.*
-srt>=3.5,<4
+srt>=3.5.3,<4
