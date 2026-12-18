@@ -194,6 +194,10 @@ def _sentences(words: List[NormalizedWord]) -> List[List[NormalizedWord]]:
     """
     Split words at sentence ends, speaker changes and long pauses. Engine
     segment/utterance edges are ignored: they often fall mid-sentence.
+
+    Diarizers flip speakers mid-sentence ("And then | boom, people."), so a
+    speaker change only splits where a speaker plausibly hands over: after
+    clause punctuation (a long pause splits regardless).
     """
     out, current = [], []
     for word in words:
@@ -203,6 +207,7 @@ def _sentences(words: List[NormalizedWord]) -> List[List[NormalizedWord]]:
                 prev.speaker is not None
                 and word.speaker is not None
                 and prev.speaker != word.speaker
+                and _ends_clause(prev.word)
             )
             if speaker_change or word.start - prev.end > GAP_SPLIT_SECONDS:
                 out.append(current)
@@ -258,12 +263,20 @@ def _split_sentence(words: List[NormalizedWord]) -> List[List[NormalizedWord]]:
     return chunks
 
 
+def _majority_speaker(words: List[NormalizedWord]) -> Optional[int]:
+    counts = {}
+    for w in words:
+        if w.speaker is not None:
+            counts[w.speaker] = counts.get(w.speaker, 0) + 1
+    return max(counts, key=counts.get) if counts else None
+
+
 def _plain_cue(words: List[NormalizedWord], closed: bool = True) -> _Cue:
     return _Cue(
         start=words[0].start,
         end=words[-1].end,
         text=_join(words),
-        speakers=[words[0].speaker],
+        speakers=[_majority_speaker(words)],
         closed=closed,
     )
 
@@ -289,6 +302,10 @@ def _try_merge(a: _Cue, b: _Cue) -> Optional[_Cue]:
         return None
     sa, sb = a.speakers[-1], b.speakers[0]
     if sa is not None and sb is not None and sa != sb:
+        if not _ends_sentence(a.text) or len(a.speakers) > 1 or len(b.speakers) > 1:
+            # A speaker hands over at a sentence end, and a dialogue cue pairs
+            # exactly two single-speaker lines.
+            return None
         top, bottom = f"{DIALOGUE_DASH}{a.text}", f"{DIALOGUE_DASH}{b.text}"
         if len(top) > MAX_LINE_CHARS or len(bottom) > MAX_LINE_CHARS:
             return None
@@ -300,11 +317,22 @@ def _try_merge(a: _Cue, b: _Cue) -> Optional[_Cue]:
             speakers=a.speakers + b.speakers,
             closed=b.closed,
         )
+    # Same speaker: one line, or one line each. A layout that breaks inside
+    # the second sentence ("love it. Speaking / of circulating") reads badly.
     text = f"{a.text} {b.text}"
-    if not _fits(text):
+    if len(text) <= MAX_LINE_CHARS:
+        lines = None
+    elif len(a.text) <= MAX_LINE_CHARS and len(b.text) <= MAX_LINE_CHARS:
+        lines = [a.text, b.text]
+    else:
         return None
     return _Cue(
-        start=a.start, end=b.end, text=text, speakers=a.speakers + b.speakers, closed=b.closed
+        start=a.start,
+        end=b.end,
+        text=text,
+        lines=lines,
+        speakers=a.speakers + b.speakers,
+        closed=b.closed,
     )
 
 

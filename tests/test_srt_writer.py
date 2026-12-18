@@ -440,3 +440,30 @@ def test_honorific_does_not_end_cue():
     assert not _ends_sentence("Dr.")
     assert _ends_sentence("car.")
     assert _ends_sentence('now!"')
+
+
+def test_mid_sentence_speaker_flip_is_ignored():
+    """Diarizers flip speakers mid-sentence; no split or dash without punctuation."""
+    a = _timed("And then", speaker=0)
+    b = _timed("boom, people.", start=a[-1].end + 0.4, speaker=1)
+    cues = _cues(build_srt(NormalizedResult(segments=[_seg(0, 3, "", a + b)])))
+    assert [c.content for c in cues] == ["And then boom, people."]
+
+
+def test_merged_cue_is_not_paired_again_as_dialogue():
+    a = _timed("Right?", speaker=1, step=0.2)
+    b = _timed("And then boom, people.", start=a[-1].end + 0.05, speaker=0)
+    c = _timed("Right?", start=b[-1].end + 0.05, speaker=1, step=0.2)
+    for cue in _cues(build_srt(NormalizedResult(segments=[_seg(0, 4, "", a + b + c)]))):
+        assert len(cue.content.split("\n")) <= 2
+        assert not (cue.content.startswith("-") and cue.content.count("\n-") == 0)
+
+
+def test_same_speaker_merge_breaks_between_sentences():
+    a = _timed("You're gonna love it.", step=0.15)
+    b = _timed("Speaking of circulating, does this need to be here?", start=a[-1].end + 0.05)
+    cues = _cues(build_srt(NormalizedResult(segments=[_seg(0, 6, "", a + b)])))
+    for cue in cues:
+        for line in cue.content.split("\n"):
+            assert not line.endswith("it. Speaking")
+    assert cues[0].content.split("\n")[0] == "You're gonna love it."
