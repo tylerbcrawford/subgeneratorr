@@ -7,6 +7,34 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [3.5.0] - 2026-12-18
+
+Subtitle readability release. Generated subtitles now follow the conventions professional
+subtitlers work to (Netflix Timed Text Style Guide, BBC Subtitle Guidelines, and the
+reading-speed and line-length guidance behind the FCC and DCMP caption standards), and the
+change is measured against professional subtitles rather than judged by eye. Across five
+Party Down episodes, cue breaks land where the professional subtitles break 77% of the time,
+up from 63%, with word error rate unchanged (12.1% → 12.3%).
+
+### Changed
+- **Subtitles now follow broadcast readability conventions** (Netflix Timed Text Style
+  Guide / BBC guidelines) on both engines. Cues end at sentence boundaries instead of
+  every eight words, use up to two lines of 42 characters with breaks after punctuation
+  and never after an article or preposition, stay up at least 5/6 s and long enough to
+  read at 17 characters per second, and are chained with a 2-frame gap so they don't
+  flicker between lines. With diarization on, two speakers trading short lines share
+  one cue as hyphenated dialogue. The `deepgram-captions` dependency is gone: Deepgram
+  and local Whisper output share one cue builder (`core/srt_writer.py`).
+- **Extracted audio is lossless FLAC instead of MP3.** MP3 masking smears quiet speech under
+  music; FLAC gave 17% more words on a music-heavy clip. Uploads are about 11x larger (a 3 h
+  film is ~300 MB) at no extra Deepgram cost, since billing is per audio minute. The
+  Deepgram batch timeout is now 10 min per file. `AUDIO_EXTRACT_CODEC=mp3` restores small
+  uploads for slow connections.
+- **Dialogue cues pair only very short exchanges** (both lines under 1 s). Pairing longer
+  lines from two speakers diverged from professional subtitling: rhythm agreement with the
+  Party Down S3 reference subtitles rose from 73.7% to 77.2%, and fewer cues carry dashes
+  from diarization noise.
+
 ### Added
 - **Experimental: Whisper gap-fill for Deepgram subtitles** (`GAP_FILL=on`, off by default,
   `-local` image, web UI/worker only — the CLI has no hook). Nova-3 drops shouted or
@@ -20,17 +48,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   Evaluated in-sample on 40 blanks from 4 files against official subtitles: 8 blanks decoded,
   23 correct cues and 3 wrong ones added, about 25% of the missed dialogue recovered, and no
   added time on a dialogue-heavy episode whose blanks were music.
-
-### Changed
-- **Extracted audio is lossless FLAC instead of MP3.** MP3 masking smears quiet speech under
-  music; FLAC gave 17% more words on a music-heavy clip. Uploads are about 11x larger (a 3 h
-  film is ~300 MB) at no extra Deepgram cost, since billing is per audio minute. The
-  Deepgram batch timeout is now 10 min per file. `AUDIO_EXTRACT_CODEC=mp3` restores small
-  uploads for slow connections.
-
-### Fixed
-- Honorifics ("Mr.", "Dr.") no longer end a subtitle cue in the local Whisper writer.
-### Added
 - **Subtitle benchmark** (`scripts/subtitle_benchmark.py`): scores generated subtitles
   against professional ones — word error rate, sync, rhythm (how often cue breaks land on
   the same word) and layout stats — so cue-policy changes are measured, not eyeballed.
@@ -54,19 +71,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   stutters Netflix-style ("I-I-I know"); `clean` collapses them ("I, I, I want" → "I want").
   Emphatic repeats ("No, no, no.") are always kept.
 
-### Changed
-- **Dialogue cues pair only very short exchanges** (both lines under 1 s). Pairing longer
-  lines from two speakers diverged from professional subtitling: rhythm agreement with the
-  Party Down S3 reference subtitles rose from 73.7% to 77.2%, and fewer cues carry dashes
-  from diarization noise.
-- **Subtitles now follow broadcast readability conventions** (Netflix Timed Text Style
-  Guide / BBC guidelines) on both engines. Cues end at sentence boundaries instead of
-  every eight words, use up to two lines of 42 characters with breaks after punctuation
-  and never after an article or preposition, stay up at least 5/6 s and long enough to
-  read at 17 characters per second, and are chained with a 2-frame gap so they don't
-  flicker between lines. With diarization on, two speakers trading short lines share
-  one cue as hyphenated dialogue. The `deepgram-captions` dependency is gone: Deepgram
-  and local Whisper output share one cue builder (`core/srt_writer.py`).
+### Fixed
+- Whisper gap-fill cues are wrapped to two 42-character lines like every other cue.
+- Honorifics ("Mr.", "Dr.") no longer end a subtitle cue in the local Whisper writer.
 
 ## [3.4.0] - 2026-11-10
 
@@ -493,7 +500,8 @@ Initial public release.
 - **Path traversal protection**: Input validation on file paths to prevent directory escape
 - **Error path hardening**: Removed bare excepts, added timeout guards, and safe handling of empty API responses
 
-[Unreleased]: https://github.com/tylerbcrawford/subgeneratorr/compare/v3.4.0...HEAD
+[Unreleased]: https://github.com/tylerbcrawford/subgeneratorr/compare/v3.5.0...HEAD
+[3.5.0]: https://github.com/tylerbcrawford/subgeneratorr/compare/v3.4.0...v3.5.0
 [3.4.0]: https://github.com/tylerbcrawford/subgeneratorr/compare/v3.3.1...v3.4.0
 [3.3.1]: https://github.com/tylerbcrawford/subgeneratorr/compare/v3.3.0...v3.3.1
 [3.3.0]: https://github.com/tylerbcrawford/subgeneratorr/compare/v3.2.0...v3.3.0

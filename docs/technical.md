@@ -101,17 +101,58 @@ The single source of truth is the engine's `capabilities()` set — there is no 
 
 ### Native SRT writer
 
-`core/srt_writer.py` turns a `NormalizedResult` into subtitle cues without depending on Deepgram's captions library:
+`core/srt_writer.py` turns a `NormalizedResult` into subtitle cues. Deepgram responses are
+converted with `deepgram_to_normalized()`, so both engines share one cue builder (the
+`deepgram-captions` dependency was removed in v3.5). The rules follow the Netflix Timed Text
+Style Guide (English) and the BBC Subtitle Guidelines.
 
-| Rule | Value |
-|------|-------|
-| Max characters per line | 42 |
-| Max lines per cue | 2 |
-| Max cue duration | 7 s |
-| Min cue duration | 1 s |
-| Split on silence gap | ≥ 1 s |
+| Rule | Value | Source |
+|------|-------|--------|
+| Max characters per line | 42 | Netflix (English) |
+| Max lines per cue | 2 | Netflix, BBC |
+| Min cue duration | 5/6 s (20 frames at 24 fps) | Netflix |
+| Reading speed | cues extended to ≤ 17 characters per second where the next cue allows | Netflix adult content |
+| Max cue duration | 7 s | Netflix |
+| Gap between cues | cues < 0.5 s apart are chained with a 2-frame (0.083 s) gap | Netflix |
+| New cue on silence | ≥ 1 s | |
 
-Cues prefer to break at sentence ends (`.`, `?`, `!`, `…`) and at silence gaps; segments without word timestamps are split proportionally. Cloud output goes through the same writer, which is why v3 stopped embedding `[speaker N]` tags in cues by default (`SPEAKER_LABELS=1` or the "Speaker labels in subtitles" toggle restores them).
+**Pipeline.** `build_cues()` runs:
+
+1. `clean_words()` (`core/text_fixes.py`): re-joins compounds ASR splits ("sci fi", "DJ ing",
+   "pre owned"), spells out a number that starts a sentence, and handles stutters
+   (`SUBTITLE_STUTTERS`). Off with `SUBTITLE_TEXT_FIXES=off`.
+2. `_sentences()`: groups words into sentences on terminal punctuation, a ≥ 1 s pause, or a
+   speaker change, but only after a clause has ended, so a diarizer flip in mid-sentence
+   doesn't split it.
+3. `_split_sentence()`: a sentence too long for one cue is split at the best-scoring point:
+   punctuation first, then pauses, then before conjunctions. It never splits after an
+   article, preposition or other "glue" word.
+4. `_layout_lines()`: one line if it fits in 42 characters, otherwise the best two-line
+   break (balanced, after punctuation, before conjunctions or prepositions, never between a
+   determiner and its noun).
+5. `_merge_short()`: a cue too short to read is merged into a neighbour, either as one line
+   of the same speaker or one sentence per line. Two speakers trading lines under 1 s each
+   become a hyphenated dialogue cue (`- Yes.` / `- No.`); longer exchanges stay separate,
+   which matched professional subtitles better in the benchmark.
+6. `_apply_timing()`: minimum duration, reading-speed extension and gap chaining.
+
+**Post-processing** (`core/subtitle_polish.py`, web worker only, best effort; a failure
+leaves the subtitle as written):
+
+- **Lyrics** (`MUSIC_MARKERS`, `-local` image): YAMNet (MIT, ONNX, ~15 MB) scores the audio
+  every ~0.5 s. A cue is marked `♪ … ♪` when Singing beats Speech by a margin and music is
+  present, and only in runs of sung cues, so dialogue over party music stays unmarked.
+- **Scene cuts** (`SHOT_CHANGES`): ffmpeg scene detection (B-frames and the loop filter are
+  skipped, ~3× faster). Cue edges within 0.5 s of a cut move onto it; an end lands 2 frames
+  before the cut; a start never moves more than 0.2 s later than the speech.
+
+**Benchmark.** `scripts/subtitle_benchmark.py ours.srt ref.srt` (or `--scan DIR`, which pairs
+`*.eng.srt` with `*.en.hi.srt`) reports normalised word error rate, timing offset of
+matched words, cue-break precision/recall/F1 against the reference and layout statistics.
+Use it to check a cue-policy change against professional subtitles before shipping it.
+
+Speaker labels: v3 stopped embedding `[speaker N]` tags in cues by default
+(`SPEAKER_LABELS=1` or the "Speaker labels in subtitles" toggle restores them).
 
 ### Image build targets
 

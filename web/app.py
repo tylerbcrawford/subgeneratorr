@@ -39,7 +39,6 @@ from core.gap_fill import GAP_FILL_BUDGET_SECONDS, gap_fill_enabled
 from core.languages import TRANSCRIPTION_CODES, TRANSLATION_CODES, catalog_payload
 from core.llm_providers import model_catalog, ollama_api_root
 from core.model_languages import translation_support
-from core.translate import is_recorded_translation
 from core.settings_store import (
     SettingsError,
     load_language_prefs,
@@ -57,6 +56,7 @@ from core.transcribe import (
     resolve_subtitle_language_tag,
     save_keyterms_to_csv,
 )
+from core.translate import is_recorded_translation
 
 MEDIA_ROOT = Path(os.environ.get("MEDIA_ROOT", "/media"))
 DEFAULT_MODEL = os.environ.get("DEFAULT_MODEL", "nova-3")
