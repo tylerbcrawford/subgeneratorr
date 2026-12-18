@@ -30,6 +30,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 - Honorifics ("Mr.", "Dr.") no longer end a subtitle cue in the local Whisper writer.
+### Changed
+- **Subtitles now follow broadcast readability conventions** (Netflix Timed Text Style
+  Guide / BBC guidelines) on both engines. Cues end at sentence boundaries instead of
+  every eight words, use up to two lines of 42 characters with breaks after punctuation
+  and never after an article or preposition, stay up at least 5/6 s and long enough to
+  read at 17 characters per second, and are chained with a 2-frame gap so they don't
+  flicker between lines. With diarization on, two speakers trading short lines share
+  one cue as hyphenated dialogue. The `deepgram-captions` dependency is gone: Deepgram
+  and local Whisper output share one cue builder (`core/srt_writer.py`).
 
 ## [3.4.0] - 2026-11-10
 

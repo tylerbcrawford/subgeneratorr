@@ -61,11 +61,10 @@ if __name__ == "__main__":
         sys.exit(1)
 
 from config import Config
-from deepgram_captions import DeepgramConverter, srt
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 from core.asr_engine import TranscribeOptions, WhisperEngine
-from core.srt_writer import build_srt, write_normalized_transcript
+from core.srt_writer import build_srt, deepgram_to_normalized, write_normalized_transcript
 from core.transcribe import (
     deepgram_rate_per_minute,
     find_speaker_map,
@@ -77,7 +76,6 @@ from core.transcribe import (
     load_keyterms_from_csv,
     resolve_synced_marker_path,
     response_to_dict,
-    strip_speaker_labels,
     transcribe_file,
     write_raw_json,
 )
@@ -290,11 +288,10 @@ class SubtitleGenerator:
 
             self.log(f"  🎤 Detected {len(words)} words in transcription")
 
-            transcription = DeepgramConverter(response_to_dict(deepgram_response))
-            srt_content = srt(transcription)
-            if not Config.SPEAKER_LABELS:
-                srt_content = strip_speaker_labels(srt_content)
-            return srt_content
+            return build_srt(
+                deepgram_to_normalized(response_to_dict(deepgram_response)),
+                speaker_labels=Config.SPEAKER_LABELS,
+            )
         except ValueError as e:
             raise Exception(f"SRT generation failed: {str(e)}")
         except Exception as e:

@@ -1279,7 +1279,7 @@ if diarize:
 response = client.listen.v1.media.transcribe_file(request=audio_bytes, **opts)
 ```
 
-The response is a typed `ListenV1Response` (pydantic). Code reads it by attribute (`response.results.channels[0].alternatives[0].words`); `response_to_dict()` produces the plain-JSON form used for `deepgram-captions` SRT generation and the saved `.deepgram.json`.
+The response is a typed `ListenV1Response` (pydantic). Code reads it by attribute (`response.results.channels[0].alternatives[0].words`); `response_to_dict()` produces the plain-JSON form used for SRT generation (`core/srt_writer.py`) and the saved `.deepgram.json`.
 
 ---
 

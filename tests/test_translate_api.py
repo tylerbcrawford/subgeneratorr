@@ -344,7 +344,9 @@ def test_overwritten_translation_counts_as_a_source_again(tmp_path):
     video = _touch_sidecars(tmp_path, "Movie.fre.srt", "Movie.eng.srt")
     translate_mod.record_translation(tmp_path / "Movie.eng.srt", tmp_path / "Movie.fre.srt")
     # a later English transcription replaces the file: the manifest entry is stale
-    (tmp_path / "Movie.eng.srt").write_text("1\n00:00:00,000 --> 00:00:03,000\nReal English transcript\n")
+    (tmp_path / "Movie.eng.srt").write_text(
+        "1\n00:00:00,000 --> 00:00:03,000\nReal English transcript\n"
+    )
     assert _source_name(video, source_language="en", targets=["de"]) == "Movie.eng.srt"
 
 
