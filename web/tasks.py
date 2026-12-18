@@ -32,6 +32,7 @@ from core.srt_writer import (
     write_normalized_srt,
     write_normalized_transcript,
 )
+from core.subtitle_polish import music_markers_enabled, polish_srt, shot_changes_enabled
 from core.transcribe import (
     extract_audio,
     find_speaker_map,
@@ -405,6 +406,11 @@ def transcribe_task(
                     )
                 elif why != "disabled":
                     logger.info("Gap-fill skipped for %s: %s", vp.name, why)
+            if music_markers_enabled() or shot_changes_enabled():
+                self.update_state(
+                    state="PROGRESS", meta={"current_file": vp.name, "stage": "polishing"}
+                )
+                meta.update(polish_srt(resolved_srt_out, audio_tmp, vp))
             produced_outputs.append("subtitle")
 
             # Remove Subsyncarr marker file if it exists so Subsyncarr knows to reprocess

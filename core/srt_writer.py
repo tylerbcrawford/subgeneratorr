@@ -39,6 +39,7 @@ from typing import List, Optional
 import srt as srt_lib
 
 from core.asr_engine import NormalizedResult, NormalizedSegment, NormalizedWord
+from core.text_fixes import clean_words
 
 MAX_LINE_CHARS = 42
 MAX_LINES = 2
@@ -425,7 +426,7 @@ def build_cues(result: NormalizedResult) -> List[_Cue]:
     cues: List[_Cue] = []
 
     def flush_words():
-        for sentence in _sentences(words):
+        for sentence in _sentences(clean_words(words)):
             chunks = _split_sentence(sentence)
             for n, chunk in enumerate(chunks, start=1):
                 cues.append(_plain_cue(chunk, closed=n == len(chunks)))

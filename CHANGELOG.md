@@ -30,6 +30,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 - Honorifics ("Mr.", "Dr.") no longer end a subtitle cue in the local Whisper writer.
+### Added
+- **Sung lyrics are marked with ♪** (`MUSIC_MARKERS`, on by default in the `-local` image).
+  A bundled YAMNet audio classifier (MIT, ~15 MB ONNX) scores each cue; a cue is lyrics when
+  Singing beats Speech and music is present, and only in runs of sung cues, so dialogue
+  shouted over party music and a lone cheer stay unmarked. ~30 s per episode. Across six
+  Party Down episodes it marked exactly the two songs (karaoke and a live band).
+- **Subtitle edges snap to scene cuts** (`SHOT_CHANGES`, off by default). Cue starts and
+  ends within 0.5 s of a cut move onto it, so text doesn't hang over a cut for a few
+  frames; a start never moves more than 0.2 s later than the speech. Party Down S03E02:
+  cues hanging over a cut 195 → 36. Costs ~2.5 min per 30 min episode on 2 cores.
+- **Text fixes before cueing** (`SUBTITLE_TEXT_FIXES`, on): compounds ASR splits are
+  re-joined ("sci fi" → "sci-fi", "DJ ing" → "DJing", "pre owned" → "pre-owned") and a
+  number that starts a sentence is spelled out ("40 people" → "Forty people").
+- **Stutter handling** (`SUBTITLE_STUTTERS`): `verbatim` (default) writes unpunctuated
+  stutters Netflix-style ("I-I-I know"); `clean` collapses them ("I, I, I want" → "I want").
+  Emphatic repeats ("No, no, no.") are always kept.
+
 ### Changed
 - **Subtitles now follow broadcast readability conventions** (Netflix Timed Text Style
   Guide / BBC guidelines) on both engines. Cues end at sentence boundaries instead of

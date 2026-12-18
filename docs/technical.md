@@ -341,6 +341,10 @@ See `examples/video-list-example.txt` for a complete example.
 | `GAP_FILL` | `off` | Experimental. `on` re-transcribes Deepgram subtitle blanks that contain speech with local Whisper (`-local` image, web/worker only). Set on web and worker. Not applied with profanity filter, redaction, speaker labels, multichannel or language detection; transcript/raw JSON exclude filled cues |
 | `GAP_FILL_MIN_SECONDS` | `10` | Shortest blank (seconds) that gap-fill re-transcribes |
 | `GAP_FILL_BUDGET_SECONDS` | `600` | Cap on Whisper decode time per file; remaining blanks are left as they are |
+| `SUBTITLE_TEXT_FIXES` | `on` | Re-join compounds ASR splits ("sci fi" → "sci-fi", "DJ ing" → "DJing", "pre owned" → "pre-owned") and spell out sentence-initial numbers. Both engines |
+| `SUBTITLE_STUTTERS` | `verbatim` | `verbatim` keeps repeated function words, written "I-I-I" when unpunctuated; `clean` collapses them ("I, I, I want" → "I want"). Emphatic repeats ("No, no, no.") are always kept |
+| `MUSIC_MARKERS` | `on` | `-local` image, web/worker: wrap sung cues in ♪ using the bundled YAMNet audio classifier (~30 s per episode). Off when the model is absent (lean image) |
+| `SHOT_CHANGES` | `off` | Web/worker: snap cue edges within 0.5 s of a scene cut onto it (Netflix timing). Decodes the video, ~2-3 min per 30 min episode on 2 cores |
 | `SPEAKER_LABELS` | `0` | Set to `1` to embed `[speaker N]` tags in subtitle cues (cloud engine; off by default since v3) |
 
 #### Feature Toggles
