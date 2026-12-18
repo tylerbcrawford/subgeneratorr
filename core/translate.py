@@ -429,7 +429,9 @@ def record_translation(dest: Path, source: Path) -> None:
     try:
         manifest = _read_manifest(dest.parent)
         manifest[dest.name] = {"source": Path(source).name, "fingerprint": _fingerprint(dest)}
-        (dest.parent / TRANSLATIONS_MANIFEST).write_text(json.dumps(manifest, indent=1, sort_keys=True), encoding="utf-8")
+        (dest.parent / TRANSLATIONS_MANIFEST).write_text(
+            json.dumps(manifest, indent=1, sort_keys=True), encoding="utf-8"
+        )
     except OSError:
         pass
 

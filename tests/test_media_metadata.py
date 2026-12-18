@@ -69,3 +69,36 @@ def test_movie_without_year_uses_folder_name():
 
 def test_prompt_format_for_show_without_episode_context():
     assert format_metadata_for_prompt(MediaMetadata("tv", "Pioneer One")) == 'Show: "Pioneer One"'
+
+
+# --- episode_title_keyterms -------------------------------------------------
+
+from core.media_metadata import episode_title_keyterms  # noqa: E402
+
+
+def _title_terms(filename):
+    return episode_title_keyterms(
+        extract_media_metadata(Path("/media/tv/Party Down/Season 03") / filename)
+    )
+
+
+def test_title_keyterms_possessive_name():
+    terms = _title_terms(
+        "Party Down - S03E02 - Jack Botty's Delayed Post-Pandemic Surprise Party WEBDL-1080p.mkv"
+    )
+    assert terms[0] == "Jack Botty's Delayed Post-Pandemic Surprise Party"
+    assert "Jack Botty" in terms
+
+
+def test_title_keyterms_codes():
+    assert "KSGY-95" in _title_terms(
+        "Party Down - S03E04 - KSGY-95 Prizewinner's Luau WEBDL-1080p.mkv"
+    )
+    assert "PI2A" in _title_terms(
+        "Party Down - S03E03 - First Annual PI2A Symposium WEBDL-1080p.mkv"
+    )
+
+
+def test_title_keyterms_generic_title_ignored():
+    assert _title_terms("Party Down - S03E05 - Episode 5.mkv") == []
+    assert _title_terms("Party Down - S03E05.mkv") == []

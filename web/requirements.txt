@@ -5,7 +5,6 @@ redis>=6.4,<6.5
 gunicorn==26.*
 gevent==26.*
 deepgram-sdk==7.*
-deepgram-captions==2.*
 srt>=3.5,<4
 requests==2.*
 anthropic>=1,<2

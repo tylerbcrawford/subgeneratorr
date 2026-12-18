@@ -63,6 +63,16 @@ RUN python -c "from faster_whisper import download_model; download_model('small'
     chown -R appuser:appuser /models && \
     chmod -R a+rX /models
 
+# YAMNet audio classifier (MIT, Qualcomm AI Hub ONNX export) for ♪ lyrics
+# markers. Outside /models so a persisted /models volume can't hide it.
+ARG YAMNET_URL=https://qaihub-public-assets.s3.us-west-2.amazonaws.com/qai-hub-models/models/yamnet/releases/v0.69.0/yamnet-onnx-float.zip
+ARG YAMNET_SHA256=c474976813fb7bd2ae433ba954c72804a2455fbbac91efdb73db9ea9a1cbc872
+RUN python -c "import urllib.request; urllib.request.urlretrieve('${YAMNET_URL}', '/tmp/yamnet.zip')" && \
+    echo "${YAMNET_SHA256}  /tmp/yamnet.zip" | sha256sum -c - && \
+    python -c "import zipfile; zipfile.ZipFile('/tmp/yamnet.zip').extractall('/tmp/yamnet')" && \
+    mv /tmp/yamnet/yamnet-onnx-float /opt/yamnet && rm -rf /tmp/yamnet /tmp/yamnet.zip && \
+    chmod -R a+rX /opt/yamnet
+
 
 # Lean default image — this stage is last so an untargeted `docker build`
 # produces the Deepgram-only image, unchanged in size for existing users.

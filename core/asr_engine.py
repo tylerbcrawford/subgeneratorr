@@ -7,8 +7,8 @@ Defines the engine-agnostic transcription interface (v3.0.0 local engine):
 - ``TranscribeOptions`` / ``NormalizedResult`` — the request/response contract
   shared by every engine.
 - ``DeepgramEngine`` — wraps the existing ``core.transcribe.transcribe_file``
-  cloud path. The web pipeline keeps consuming the raw Deepgram response (and
-  its proven ``deepgram_captions`` SRT writer) so cloud output is unchanged;
+  cloud path. The web pipeline keeps consuming the raw Deepgram response
+  (``core.srt_writer.deepgram_to_normalized`` adapts it for SRT output);
   the wrapper exists for capability declaration, the CLI, and normalization.
 - ``WhisperEngine`` — local CPU transcription via faster-whisper. The import
   is lazy: the lean default image does not ship faster-whisper, only the

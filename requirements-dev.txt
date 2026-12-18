@@ -3,4 +3,5 @@ pytest-timeout
 flask>=3.1
 requests>=2
 srt>=3.5,<4
+numpy>=1.26  # subtitle_polish lyrics tests
 ruff==0.17.1

@@ -27,10 +27,13 @@ from core.asr_engine import (
     WhisperEngine,
     whisper_available,
 )
+from core.gap_fill import gap_fill_srt, should_gap_fill
+from core.media_metadata import episode_title_keyterms, extract_media_metadata
 from core.srt_writer import (
     write_normalized_srt,
     write_normalized_transcript,
 )
+from core.subtitle_polish import music_markers_enabled, polish_srt, shot_changes_enabled
 from core.transcribe import (
     extract_audio,
     find_speaker_map,
@@ -267,6 +270,13 @@ def transcribe_task(
             keyterms = csv_keyterms
             logger.info("Auto-loaded %d keyterms from CSV", len(keyterms))
 
+    # Add names from the episode title (guest characters a show list misses)
+    title_terms = episode_title_keyterms(extract_media_metadata(vp))
+    if title_terms:
+        known = {k.lower() for k in keyterms or []}
+        keyterms = list(keyterms or []) + [t for t in title_terms if t.lower() not in known]
+        logger.info("Added episode-title keyterms: %s", title_terms)
+
     audio_tmp = None
     try:
         _sweep_temp_audio_once()
@@ -373,6 +383,42 @@ def transcribe_task(
                 write_normalized_srt(normalized, resolved_srt_out)
             else:
                 write_srt(resp, resolved_srt_out, speaker_labels=speaker_labels)
+                run_fill, why = should_gap_fill(
+                    engine=engine,
+                    language=language,
+                    detect_language=detect_language,
+                    profanity_filter=profanity_filter,
+                    redact=redact,
+                    multichannel=multichannel,
+                    speaker_labels=speaker_labels,
+                )
+                if run_fill:
+                    self.update_state(
+                        state="PROGRESS", meta={"current_file": vp.name, "stage": "gap_filling"}
+                    )
+                    meta["gap_fill_cues"] = gap_fill_srt(
+                        resolved_srt_out,
+                        audio_tmp,
+                        resp,
+                        language,
+                        replace=replace,
+                        progress=lambda done, total: self.update_state(
+                            state="PROGRESS",
+                            meta={
+                                "current_file": vp.name,
+                                "stage": "gap_filling",
+                                "gaps_done": done,
+                                "gaps_total": total,
+                            },
+                        ),
+                    )
+                elif why != "disabled":
+                    logger.info("Gap-fill skipped for %s: %s", vp.name, why)
+            if music_markers_enabled() or shot_changes_enabled():
+                self.update_state(
+                    state="PROGRESS", meta={"current_file": vp.name, "stage": "polishing"}
+                )
+                meta.update(polish_srt(resolved_srt_out, audio_tmp, vp))
             produced_outputs.append("subtitle")
 
             # Remove Subsyncarr marker file if it exists so Subsyncarr knows to reprocess

@@ -41,6 +41,7 @@ Every AI step after transcription is provider-agnostic too: keyterm generation a
 ## Features
 
 - 🎯 **Deepgram Nova-3 speech-to-text** — strong on fast dialogue, accents, and 59 transcription languages (91 language codes counting regional variants; General + Medical models), including Deepgram's 2026 additions: Afrikaans, Armenian, Georgian, Nepali, Punjabi, and, new in v3.2, Assamese, Kazakh, Mongolian, and Pashto
+- 📝 **Subtitles that read like the professional ones (v3.5)** — follows the Netflix Timed Text Style Guide and BBC guidelines: cues end at sentences, up to two balanced 42-character lines, 17 characters per second reading speed, no flicker between cues, ♪ around sung lyrics, and optional timing to scene cuts. Scored against professional subtitles with a built-in benchmark
 - 🏠 **Local engine (v3)** — opt-in `-local` images transcribe on your own hardware via faster-whisper: CPU-only, offline, $0, default model baked in
 - 🔑 **Keyterm prompting** — feed character names, locations, and jargon to Nova-3 for up to ~90% better accuracy on proper nouns; generate them with one click via Claude, GPT, Gemini, or a local Ollama model
 - 🌐 **Subtitle translation into 98 languages** — turn one transcription into many: an LLM translates the generated SRT with timing preserved and writes tagged sidecars Plex, Jellyfin, and Emby pick up; use Claude, GPT, Gemini, or a local **Ollama** model for free offline translation, and languages your chosen model doesn't support are greyed out
@@ -124,7 +125,7 @@ docker compose up -d          # Web UI at http://localhost:5000
 docker compose run --rm cli   # processes the whole MEDIA_PATH library
 ```
 
-Update later with `docker compose pull && docker compose up -d`, or pin a release with `SUBGENERATORR_VERSION=3.4.0` in `.env`. To build from source instead, clone the repo, copy the same two files into place, and run `docker compose up -d --build`.
+Update later with `docker compose pull && docker compose up -d`, or pin a release with `SUBGENERATORR_VERSION=3.5.0` in `.env`. To build from source instead, clone the repo, copy the same two files into place, and run `docker compose up -d --build`.
 
 > **Security:** `DISABLE_AUTH=true` is the default and is for local access only; the example compose binds the port to `127.0.0.1`. For remote/production use, set `DISABLE_AUTH=false` and put an authenticating reverse proxy in front that forwards `X-Auth-Request-Email` or `X-Forwarded-User`. Requests that change anything must be same-site JSON, so another web page open in your browser cannot queue jobs. The CLI is synchronous and headless; the Web UI adds async batches, progress tracking, library scanning, and AI keyterm generation.
 
@@ -132,11 +133,51 @@ Update later with `docker compose pull && docker compose up -d`, or pin a releas
 
 ## How It Works
 
+### Subtitles built to be read
+
+A transcript is not a subtitle. Raw speech-to-text output cut every few words gives you
+one long line that changes mid-sentence and flashes past before you can read it. Since
+v3.5, every subtitle Subgeneratorr writes, cloud or local, goes through a cue builder that
+follows the rules professional subtitlers work to: the
+[Netflix Timed Text Style Guide](https://partnerhelp.netflixstudios.com/hc/en-us/articles/217350977-English-USA-Timed-Text-Style-Guide),
+the [BBC Subtitle Guidelines](https://www.bbc.co.uk/accessibility/forproducts/guides/subtitles/),
+and the reading-speed and line-length guidance behind the FCC and DCMP caption standards.
+
+| | Before v3.5 | Now |
+|---|---|---|
+| Where a cue ends | Every 8 words | At the end of a sentence; long sentences split at a comma, a pause or "and/but", never after "the" or "of" |
+| Layout | One line, up to ~57 characters | One or two lines of at most 42 characters, balanced, one sentence per line where it fits |
+| Time on screen | Whatever the words took | At least 5/6 s, long enough to read at 17 characters per second, at most 7 s |
+| Between cues | Gaps that flicker | Cues less than 0.5 s apart chain with a 2-frame gap |
+| Two speakers | Mixed into one line | Quick exchanges shown as `- Line one` / `- Line two` (with diarization) |
+| Songs | Transcribed like speech | `♪ Lyrics in music notes ♪` (local image, YAMNet audio classifier) |
+| Scene cuts | Ignored | Optional: cue edges snap to the cut (`SHOT_CHANGES=on`) |
+| Text | As transcribed | "sci fi" → "sci-fi", "40 people" at the start of a sentence → "Forty people", stutters written "I-I-I" (or removed with `SUBTITLE_STUTTERS=clean`) |
+
+**Measured, not eyeballed.** `scripts/subtitle_benchmark.py` scores generated subtitles
+against professional ones for word error rate, sync, rhythm (how often a cue break lands on
+the same word as the professional one) and layout. On Party Down season 3, against the
+professional subtitles:
+
+| | Before v3.5 | v3.5 | Professional |
+|---|---|---|---|
+| Cue breaks matching the professional ones (5 episodes) | 63% | 77% | — |
+| Cues ending on a sentence | 44% | 93% (S03E02) | 77% |
+| Longest line | 57 characters | 42 | 42 |
+| Two-line cues | 0% | 28–43% | 45% |
+| Word error rate (5 episodes) | 12.1% | 12.3% | — |
+
+**Accessibility and fonts.** An SRT file carries timing and text only. Font, size, colour,
+background and position are set by the viewer's player (in Plex: Settings → Subtitles),
+which is what accessibility guidance (WCAG 1.2.2) expects: viewers choose what they can read.
+Subgeneratorr's job is the part the player can't fix: line length, reading speed and where
+the text breaks.
+
 ### Keyterm prompting
 
 Speech models nail everyday words but mangle proper nouns — "Heisenberg" becomes "Heizenberg," "Los Pollos Hermanos" becomes gibberish. Keyterms tell Nova-3 exactly what to listen for, boosting recognition at decode time (not as post-processing). Up to ~90% accuracy improvement on prompted terms, ~20–50 terms per show.
 
-Provide them manually as a CSV, or click **Generate Keyterms** in the Web UI: an LLM infers the show from the file path, researches it, and returns 20–50 names, locations, and jargon terms in 3–5 seconds for less than a penny. Gemini's free tier makes it effectively zero-cost, and the keyterms apply to every episode in the show automatically. See the [model benchmarks](docs/technical.md#ai-powered-generation) and [CSV format](docs/technical.md#keyterm-prompting-deep-dive).
+Provide them manually as a CSV, or click **Generate Keyterms** in the Web UI: an LLM infers the show from the file path, researches it, and returns 20–50 names, locations, and jargon terms in 3–5 seconds for less than a penny. Gemini's free tier makes it effectively zero-cost, and the keyterms apply to every episode in the show automatically. Names in each episode's title (a guest character, a radio station like "KSGY-95") are added for that episode on top. See the [model benchmarks](docs/technical.md#ai-powered-generation) and [CSV format](docs/technical.md#keyterm-prompting-deep-dive).
 
 ### Translate subtitles
 
@@ -184,6 +225,11 @@ Two values are required; everything else has sensible defaults.
 | `MEDIA_PATH` | Media directory to scan (**required**) | `/media` |
 | `ASR_ENGINE` | `deepgram` (cloud) or `whisper` (local `-local` image) | `deepgram` |
 | `WHISPER_MODEL` | Local model: `tiny` · `base` · `small` · `medium` · `large-v3` | `small` |
+| `AUDIO_EXTRACT_CODEC` | Audio sent to the engine: `flac` (lossless, better under music) or `mp3` (~11x smaller uploads) | `flac` |
+| `GAP_FILL` | Experimental, `-local` image: re-transcribe Deepgram subtitle blanks that contain speech with local Whisper. Set on web and worker | `off` |
+| `SUBTITLE_STUTTERS` | `verbatim` (stutters kept, "I-I-I") or `clean` (collapsed) | `verbatim` |
+| `MUSIC_MARKERS` | `-local` image: mark sung lyrics with ♪ | `on` |
+| `SHOT_CHANGES` | Snap subtitle edges to scene cuts (decodes the video: slower) | `off` |
 | `LANGUAGE` | Language code, or `auto` / `multi` | `en` |
 | `ENABLE_TRANSCRIPT` | Generate speaker-labeled transcripts | `0` |
 | `PROFANITY_FILTER` | `off` or `on` — masks profanity with asterisks | `off` |
