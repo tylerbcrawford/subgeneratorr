@@ -49,7 +49,7 @@ from core.asr_engine import (
     whisper_available,
 )
 from core.languages import whisper_language_code
-from core.srt_writer import MIN_CUE_SECONDS, _chunk_worded_segment
+from core.srt_writer import MIN_CUE_SECONDS, _chunk_worded_segment, _layout_lines
 
 logger = logging.getLogger(__name__)
 
@@ -300,7 +300,7 @@ def gap_fill_srt(
                 index=0,
                 start=timedelta(seconds=c.start),
                 end=timedelta(seconds=c.end),
-                content=_apply_replace(c.text, replace),
+                content="\n".join(_layout_lines(_apply_replace(c.text, replace))),
             )
             for c in new_cues
         ]
