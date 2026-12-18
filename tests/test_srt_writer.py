@@ -467,3 +467,11 @@ def test_same_speaker_merge_breaks_between_sentences():
         for line in cue.content.split("\n"):
             assert not line.endswith("it. Speaking")
     assert cues[0].content.split("\n")[0] == "You're gonna love it."
+
+
+def test_longer_lines_from_two_speakers_stay_separate():
+    """Only very short exchanges pair up as dialogue (rhythm benchmark)."""
+    a = _timed("We need more ice.", speaker=0)  # ~1.4 s
+    b = _timed("On it.", start=a[-1].end + 0.1, speaker=1)
+    cues = _cues(build_srt(NormalizedResult(segments=[_seg(0, 3, "", a + b)])))
+    assert [c.content for c in cues] == ["We need more ice.", "On it."]

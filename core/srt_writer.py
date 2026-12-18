@@ -50,6 +50,11 @@ GAP_SPLIT_SECONDS = 1.0  # a pause this long always ends a cue
 PAUSE_BREAK_SECONDS = 0.3  # a pause this long is a good place to split a sentence
 MIN_GAP_SECONDS = 0.083  # 2 frames at 24 fps
 CHAIN_GAP_SECONDS = 0.5  # gaps shorter than this are closed to MIN_GAP_SECONDS
+# Two speakers' lines share a dialogue cue only when BOTH are this short
+# ("-Yeah." / "-No way."). Pairing longer lines cost rhythm agreement with
+# professional subtitles (scripts/subtitle_benchmark.py on Party Down S3:
+# break F1 73.7% -> 77.2%) and multiplied wrong dashes from diarizer noise.
+EXCHANGE_MAX_SECONDS = 1.0  # gaps shorter than this are closed to MIN_GAP_SECONDS
 DIALOGUE_DASH = "-"
 
 _SENTENCE_END = (".", "?", "!", "…")
@@ -355,7 +360,8 @@ def _merge_short(cues: List[_Cue]) -> List[_Cue]:
                 and nxt.speakers[0] is not None
                 and cue.speakers[-1] != nxt.speakers[0]
                 and nxt.start - cue.end < CHAIN_GAP_SECONDS
-                and (cue.end - cue.start < 1.5 or nxt.end - nxt.start < 1.5)
+                and cue.end - cue.start < EXCHANGE_MAX_SECONDS
+                and nxt.end - nxt.start < EXCHANGE_MAX_SECONDS
             )
             # Only absorb a next cue that ends cleanly: merging into the first
             # fragment of a split sentence would leave a cue ending mid-sentence.

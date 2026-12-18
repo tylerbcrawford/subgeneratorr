@@ -246,3 +246,32 @@ def format_metadata_for_prompt(metadata: MediaMetadata) -> str:
         return result
     else:
         return f'Movie: "{metadata.name}"'
+
+
+_POSSESSIVE_NAME_RE = re.compile(r"\b([A-Z][\w-]+(?:\s+[A-Z][\w-]+){0,2})['’]s\b")
+_CODE_RE = re.compile(r"\b(?=[\w-]*\d)(?=[\w-]*[A-Z])[A-Z0-9][\w-]*\b|\b[A-Z]{2,}[\w-]*\b")
+MAX_TITLE_KEYTERMS = 5
+
+
+def episode_title_keyterms(metadata: MediaMetadata) -> list:
+    """
+    Keyterms from an episode title, for names a show-wide list misses (guest
+    characters, one-off places). Titles are usually Title Case, so proper
+    nouns can't be told apart from ordinary words; only reliable pieces are
+    taken: the whole title as a phrase, a name before a possessive ("Jack
+    Botty" from "Jack Botty's ... Party") and codes with digits or capitals
+    ("KSGY-95", "PI2A").
+    """
+    title = (metadata.episode_title or "").strip()
+    if not title or re.fullmatch(r"(?i)episode\s*\d+", title):
+        return []
+    terms = [title]
+    terms += _POSSESSIVE_NAME_RE.findall(title)
+    terms += _CODE_RE.findall(title)
+    seen, out = set(), []
+    for t in terms:
+        t = t.strip(" -")
+        if len(t) > 1 and t.lower() not in seen:
+            seen.add(t.lower())
+            out.append(t)
+    return out[:MAX_TITLE_KEYTERMS]

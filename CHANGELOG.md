@@ -31,6 +31,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 - Honorifics ("Mr.", "Dr.") no longer end a subtitle cue in the local Whisper writer.
 ### Added
+- **Subtitle benchmark** (`scripts/subtitle_benchmark.py`): scores generated subtitles
+  against professional ones — word error rate, sync, rhythm (how often cue breaks land on
+  the same word) and layout stats — so cue-policy changes are measured, not eyeballed.
+  `--scan DIR` pairs `*.eng.srt` with `*.en.hi.srt` automatically.
+- **Episode-title keyterms**: the worker adds names from the episode title (the full title,
+  a name before a possessive, codes like "KSGY-95") to the show's keyterm CSV, catching
+  guest characters a show-wide list misses ("Jack Botty" 0 → 3 correct in Party Down S03E02).
 - **Sung lyrics are marked with ♪** (`MUSIC_MARKERS`, on by default in the `-local` image).
   A bundled YAMNet audio classifier (MIT, ~15 MB ONNX) scores each cue; a cue is lyrics when
   Singing beats Speech and music is present, and only in runs of sung cues, so dialogue
@@ -48,6 +55,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   Emphatic repeats ("No, no, no.") are always kept.
 
 ### Changed
+- **Dialogue cues pair only very short exchanges** (both lines under 1 s). Pairing longer
+  lines from two speakers diverged from professional subtitling: rhythm agreement with the
+  Party Down S3 reference subtitles rose from 73.7% to 77.2%, and fewer cues carry dashes
+  from diarization noise.
 - **Subtitles now follow broadcast readability conventions** (Netflix Timed Text Style
   Guide / BBC guidelines) on both engines. Cues end at sentence boundaries instead of
   every eight words, use up to two lines of 42 characters with breaks after punctuation
