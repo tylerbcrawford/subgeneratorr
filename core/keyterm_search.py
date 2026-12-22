@@ -4,7 +4,7 @@ LLM-powered keyterm generation for Deepgram transcription accuracy.
 
 This module provides intelligent keyterm generation using Large Language Models
 (Anthropic Claude, OpenAI GPT, or Google Gemini) to analyze show/movie metadata and generate
-contextually relevant keyterms that improve transcription accuracy up to 90%.
+contextually relevant keyterms. The model has no search tool: terms come from its training data.
 """
 
 import re
@@ -12,6 +12,7 @@ from typing import Any, Dict, List, Optional
 
 from core.llm_providers import MODEL_SPECS, LLMModel, LLMProvider, calculate_cost, call_llm
 from core.media_metadata import MediaMetadata, format_metadata_for_prompt
+from core.transcribe import KEYTERM_TOKEN_LIMIT, estimate_keyterm_tokens, fit_keyterms
 
 # LLMProvider / LLMModel are imported above and re-exported here for backward
 # compatibility — web/app.py and web/tasks.py import them from this module.
@@ -30,24 +31,22 @@ KEYTERM_SYSTEM_PROMPT = (
 KEYTERM_PROMPT_TV_TEMPLATE = """You are assisting with audio transcription accuracy by generating a keyterm list for Deepgram Nova-3 API's keyterm prompting feature.
 
 TASK:
-Research the following TV show and create a focused list of keyterms that will improve transcription accuracy across THE ENTIRE SERIES:
+Using what you reliably know about the following TV show, create a focused list of keyterms that will improve transcription accuracy across THE ENTIRE SERIES:
 
 {media_info}
 
 {existing_keyterms_section}
 
-IMPORTANT: Generate keyterms for the ENTIRE SHOW (all seasons/episodes), not just a single episode. The context above helps you identify the correct show and verify your research, but the keyterms should cover the whole series.
+IMPORTANT: Generate keyterms for the ENTIRE SHOW (all seasons/episodes), not just a single episode. The context above helps you identify the correct show, but the keyterms should cover the whole series.
 
 CORE PRINCIPLE:
 Every keyterm MUST be a word or phrase that characters actually SAY in dialogue or that a narrator speaks aloud. These keyterms help the speech-to-text engine recognize spoken words — if it wouldn't appear in a subtitle file, it does NOT belong in this list.
 
-SEARCH REQUIREMENTS:
-Search for information using reliable, authoritative sources such as:
-- IMDb (Internet Movie Database)
-- Wikipedia and Fandom wikis
-- TV databases (TMDB, TheTVDB)
-- Fan wikis for character and terminology lists
-- Show summaries and cast information
+ACCURACY:
+You cannot look anything up, so rely only on what you know.
+- Include a term only if you are confident it belongs to this exact title and is spelled correctly.
+- Never invent or guess a name. A wrong name can put words in the subtitles that nobody said.
+- If you barely know this title, return only the few terms you are sure of.
 
 KEYTERMS TO IDENTIFY (Priority Order):
 1. Character names spoken in dialogue (first names, last names, nicknames, aliases)
@@ -79,7 +78,7 @@ WHAT TO AVOID:
 - Words that Deepgram's base model already transcribes accurately
 
 QUANTITY LIMIT:
-Generate ONLY the 20-50 most critical terms that are:
+Generate at most 50 terms. There is no minimum: a short, certain list beats a padded one. Every term must be:
 - Actually spoken by characters or narrators in the show
 - Most likely to be misheard, misspelled, or confused with other words
 - Proper nouns, unusual names, or show-specific vocabulary
@@ -92,14 +91,14 @@ Provide ONLY a simple comma-separated list of keyterms with proper capitalizatio
 Example format:
 Walter White,Jesse Pinkman,Heisenberg,Gus Fring,Skyler,Hank Schrader,Saul Goodman,Los Pollos Hermanos,Albuquerque,methylamine,ricin,Madrigal,Tuco Salamanca
 
-Begin your research and generate the keyterm list now."""
+Generate the keyterm list now."""
 
 
 # Keyterm generation prompt template for movies
 KEYTERM_PROMPT_MOVIE_TEMPLATE = """You are assisting with audio transcription accuracy by generating a keyterm list for Deepgram Nova-3 API's keyterm prompting feature.
 
 TASK:
-Research the following movie and create a focused list of keyterms that will improve transcription accuracy:
+Using what you reliably know about the following movie, create a focused list of keyterms that will improve transcription accuracy:
 
 {media_info}
 
@@ -108,13 +107,11 @@ Research the following movie and create a focused list of keyterms that will imp
 CORE PRINCIPLE:
 Every keyterm MUST be a word or phrase that characters actually SAY in dialogue or that a narrator speaks aloud. These keyterms help the speech-to-text engine recognize spoken words — if it wouldn't appear in a subtitle file, it does NOT belong in this list.
 
-SEARCH REQUIREMENTS:
-Search for information using reliable, authoritative sources such as:
-- IMDb (Internet Movie Database)
-- Wikipedia and Fandom wikis
-- Official production websites and press materials
-- Entertainment databases (TMDB)
-- Reviews from major publications (if they contain character/term lists)
+ACCURACY:
+You cannot look anything up, so rely only on what you know.
+- Include a term only if you are confident it belongs to this exact title and is spelled correctly.
+- Never invent or guess a name. A wrong name can put words in the subtitles that nobody said.
+- If you barely know this title, return only the few terms you are sure of.
 
 KEYTERMS TO IDENTIFY (Priority Order):
 1. Character names spoken in dialogue (first names, last names, nicknames, aliases)
@@ -146,7 +143,7 @@ WHAT TO AVOID:
 - Words that Deepgram's base model already transcribes accurately
 
 QUANTITY LIMIT:
-Generate ONLY the 20-50 most critical terms that are:
+Generate at most 50 terms. There is no minimum: a short, certain list beats a padded one. Every term must be:
 - Actually spoken by characters or narrators in the movie
 - Most likely to be misheard, misspelled, or confused with other words
 - Proper nouns, unusual names, or movie-specific vocabulary
@@ -159,7 +156,7 @@ Provide ONLY a simple comma-separated list of keyterms with proper capitalizatio
 Example format:
 Dom Cobb,Ariadne,Eames,Arthur,Mal,Saito,Yusuf,Fischer,Proclus Global,Mombasa,totem,extraction,inception,limbo,kick,Mr. Charles
 
-Begin your research and generate the keyterm list now."""
+Generate the keyterm list now."""
 
 
 # Response parsing. A keyterm is at most a short phrase; longer comma-separated
@@ -285,14 +282,13 @@ class KeytermSearcher:
         # Parse response into keyterms
         keyterms = self._parse_response(response_text)
 
-        # If preserving existing, merge them
-        if preserve_existing and existing_keyterms:
-            # Add existing keyterms that aren't already in the new list
-            new_lower = {k.lower() for k in keyterms}
-
-            for existing in existing_keyterms:
-                if existing.lower() not in new_lower:
-                    keyterms.append(existing)
+        # If preserving existing, the user's own terms come first and are never dropped:
+        # new ones only fill what is left of Deepgram's token limit.
+        own = list(existing_keyterms or []) if preserve_existing else []
+        own_lower = {k.lower() for k in own}
+        new = [k for k in keyterms if k.lower() not in own_lower]
+        budget = KEYTERM_TOKEN_LIMIT - sum(estimate_keyterm_tokens(k) for k in own)
+        keyterms = own + fit_keyterms(new, budget)
 
         # Calculate cost using actual token counts from API response
         token_count = input_tokens + output_tokens
@@ -325,7 +321,7 @@ class KeytermSearcher:
         # Rough token estimation: ~1 token per 4 characters
         input_tokens = len(prompt) // 4
 
-        # Estimated response tokens (20-50 keyterms, ~200 tokens)
+        # Estimated response tokens (up to 50 keyterms, ~200 tokens)
         output_tokens = 200
 
         cost = self._calculate_cost(input_tokens, output_tokens)

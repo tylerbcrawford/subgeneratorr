@@ -143,3 +143,51 @@ def test_speaker_transcript_uses_punctuated_words(tmp_path):
     assert "Speaker 0: My name's Abed." in text
     # Falls back to the raw token when Deepgram omits the punctuated form.
     assert "Speaker 1: hi" in text
+
+
+# --- keyterm token limit ------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    "terms",
+    [
+        [f"Constance Carmell{i}" for i in range(200)],
+        [f"田中{chr(0x4E00 + i)}" for i in range(200)],
+    ],
+)
+def test_overlong_keyterm_list_is_trimmed_from_the_end(terms):
+    _, req = _call(keyterms=terms)
+    sent = req["keyterm"]
+    assert 0 < len(sent) < len(terms)
+    assert sent == terms[: len(sent)]
+
+
+def test_keyterm_estimate_matches_measured_deepgram_limit():
+    # Deepgram accepted 45 three-character Japanese names and rejected 46.
+    assert 480 <= 45 * transcribe.estimate_keyterm_tokens("田中山") <= 500
+
+
+class _ApiError(Exception):
+    def __init__(self, body):
+        super().__init__()
+        self.body = body
+
+
+def _call_with_errors(side_effect, **kwargs):
+    with patch("core.transcribe.DeepgramClient") as mock_client:
+        call = mock_client.return_value.listen.v1.media.transcribe_file
+        call.side_effect = side_effect
+        result = transcribe_file(b"audio", "dg-key", "nova-3", "en", **kwargs)
+        return result, call.call_args_list
+
+
+def test_keyterm_limit_rejection_retries_with_a_shorter_list():
+    limit = _ApiError({"err_msg": "Bad Request: Keyterm limit exceeded. The maximum ..."})
+    result, calls = _call_with_errors([limit, "ok"], keyterms=[f"T{i}" for i in range(10)])
+    assert result == "ok"
+    assert calls[1].kwargs["keyterm"] == [f"T{i}" for i in range(8)]
+
+
+def test_other_errors_are_not_retried():
+    with pytest.raises(_ApiError):
+        _call_with_errors([_ApiError({"err_msg": "Invalid credentials"}), "ok"], keyterms=["A"])

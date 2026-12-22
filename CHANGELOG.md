@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+- The keyterm prompt no longer tells the model to search sources it cannot reach, and no
+  longer asks for at least 20 terms. It asks only for terms the model is confident about.
+
+### Fixed
+- Keyterm lists over Deepgram's 500-token limit no longer fail the transcription. They are
+  trimmed from the end, and generated terms never push out ones you added yourself.
+- Auto-saving keyterms no longer adds one episode's title terms to the whole show's list.
+
 ## [3.5.0] - 2026-12-18
 
 Subtitle readability release. Generated subtitles now follow the conventions professional

@@ -384,3 +384,29 @@ def test_deepgram_gap_fill_skipped_with_speaker_labels(monkeypatch, tmp_path):
         RecordingTaskContext(), str(media), language="en", speaker_labels=True
     )
     assert calls == []
+
+
+def test_auto_save_keeps_episode_title_terms_out_of_the_show_list(monkeypatch, tmp_path):
+    media = tmp_path / "Party Down" / "Season 03" / "Party Down - S03E02 - Jack Botty's Party.mkv"
+    media.parent.mkdir(parents=True)
+    media.write_text("video")
+    fake_engine, record = _make_fake_whisper_engine()
+    _common_patches(monkeypatch, tmp_path)
+    monkeypatch.setattr(tasks_module, "WhisperEngine", fake_engine)
+    saved = []
+    monkeypatch.setattr(
+        tasks_module, "save_keyterms_to_csv", lambda vp, terms: saved.append(list(terms)) or True
+    )
+
+    tasks_module.transcribe_task(
+        RecordingTaskContext(),
+        str(media),
+        language="en",
+        engine="whisper",
+        keyterms=["Henry Pollard"],
+        auto_save_keyterms=True,
+    )
+
+    sent = record["calls"][0]["opts"].keyterms
+    assert "Jack Botty" in sent and sent[-1] == "Henry Pollard"
+    assert saved == [["Henry Pollard"]]

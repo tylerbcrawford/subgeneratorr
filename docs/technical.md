@@ -1082,9 +1082,9 @@ client.listen.v1.media.transcribe_file(
 ```
 
 **Token Estimation:**
-- Approximately 1.3 tokens per word
-- Recommended: 20-50 focused keyterms
-- Maximum: 500 tokens per request
+- Deepgram doesn't publish its tokenizer. Measured: about 2 tokens per term, plus one per 4-5 letters of English names or one per UTF-8 byte of non-Latin text
+- Recommended: up to 50 focused keyterms; a short, certain list beats a padded one
+- Maximum: 500 tokens per request. Deepgram rejects longer lists, so Subgeneratorr trims them from the end
 
 ### CSV Format Specification
 
@@ -1170,7 +1170,7 @@ All six cloud models returned the main cast with full names (Jeff Winger, Britta
 2. Opens Advanced Options → AI Keyterm Generation
 3. Selects provider and model
 4. Clicks "Generate Keyterms with AI"
-5. AI researches show/movie and generates 20-50 optimized keyterms
+5. AI lists up to 50 keyterms it is confident about (from its training data; it does not search the web)
 6. Keyterms populate text box for review/editing
 7. On transcribe, saved to CSV for reuse
 

@@ -178,3 +178,30 @@ def test_searcher_rejects_blank_ollama_model():
 def test_searcher_still_validates_cloud_models():
     with pytest.raises(ValueError):
         KeytermSearcher(LLMProvider.OPENAI, LLMModel.CLAUDE_SONNET_5_5, "k")
+
+
+def _generate(monkeypatch, reply, **kwargs):
+    monkeypatch.setattr(keyterm_search, "call_llm", lambda *a, **k: (reply, 100, 20))
+    searcher = KeytermSearcher(LLMProvider.OLLAMA, "qwen3:8b", None)
+    monkeypatch.setattr(searcher, "_build_prompt", lambda *a, **k: "prompt")
+    return searcher.generate_from_metadata(SimpleNamespace(media_type="tv"), **kwargs)["keyterms"]
+
+
+def test_token_limit_drops_new_terms_before_the_users_own(monkeypatch):
+    mine = [f"Henry Pollard{i}" for i in range(40)]
+    new = [f"Constance Carmell{i}" for i in range(100)]
+    # The model repeats all of the user's terms, but at the very end of its reply
+    terms = _generate(
+        monkeypatch, ",".join(new + mine), existing_keyterms=mine, preserve_existing=True
+    )
+    assert terms[: len(mine)] == mine
+    assert new[0] in terms and new[-1] not in terms
+
+
+def test_prompts_do_not_claim_search_or_demand_a_minimum():
+    for prompt in (
+        keyterm_search.KEYTERM_PROMPT_TV_TEMPLATE,
+        keyterm_search.KEYTERM_PROMPT_MOVIE_TEMPLATE,
+    ):
+        assert "Search for information" not in prompt and "20-50" not in prompt
+        assert "no minimum" in prompt

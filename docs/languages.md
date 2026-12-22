@@ -209,7 +209,7 @@ Keyterms are domain-specific vocabulary hints you provide to the model to improv
 - Proper nouns
 
 ### Technical Specifications
-- **Token Limit**: 500 tokens per request (~100 words or 20-50 optimized terms)
+- **Token Limit**: 500 tokens per request (roughly 100 English names, or 45 short Japanese or Korean ones). Longer lists are trimmed from the end
 - **Format**: Comma-separated terms or newline-separated list
 - **Availability**: ALL Nova-3 languages including `multi` model
 - **No Training Required**: Works immediately without model retraining

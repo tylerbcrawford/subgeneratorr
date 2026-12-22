@@ -271,10 +271,14 @@ def transcribe_task(
             logger.info("Auto-loaded %d keyterms from CSV", len(keyterms))
 
     # Add names from the episode title (guest characters a show list misses)
+    # for this request only: auto-save writes show_keyterms, so one episode's names
+    # never end up in the whole show's list. They go first because an over-long
+    # list is trimmed from the end.
+    show_keyterms = keyterms
     title_terms = episode_title_keyterms(extract_media_metadata(vp))
     if title_terms:
-        known = {k.lower() for k in keyterms or []}
-        keyterms = list(keyterms or []) + [t for t in title_terms if t.lower() not in known]
+        known = {t.lower() for t in title_terms}
+        keyterms = title_terms + [k for k in keyterms or [] if k.lower() not in known]
         logger.info("Added episode-title keyterms: %s", title_terms)
 
     audio_tmp = None
@@ -429,13 +433,13 @@ def transcribe_task(
             logger.debug("Skipping subtitle write for existing file: %s", resolved_srt_out)
 
         # Save keyterms to CSV if enabled and keyterms were provided
-        if auto_save_keyterms and keyterms:
+        if auto_save_keyterms and show_keyterms:
             self.update_state(
                 state="PROGRESS", meta={"current_file": vp.name, "stage": "saving_keyterms"}
             )
             try:
-                if save_keyterms_to_csv(vp, keyterms):
-                    logger.info("Saved %d keyterms to CSV", len(keyterms))
+                if save_keyterms_to_csv(vp, show_keyterms):
+                    logger.info("Saved %d keyterms to CSV", len(show_keyterms))
             except Exception as e:
                 logger.warning("Failed to save keyterms: %s", e)
 

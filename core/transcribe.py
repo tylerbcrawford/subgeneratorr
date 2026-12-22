@@ -64,6 +64,36 @@ def deepgram_rate_per_minute(
     return round(rate, 4)
 
 
+# Deepgram rejects the whole request (HTTP 400) when its keyterms exceed 500 tokens.
+KEYTERM_TOKEN_LIMIT = 500
+_KEYTERM_LIMIT_ERROR = "Keyterm limit exceeded"
+_KEYTERM_LIMIT_RETRIES = 4
+
+
+def estimate_keyterm_tokens(term: str) -> float:
+    """
+    Approximate Deepgram's token count for one keyterm.
+
+    Deepgram doesn't publish its tokenizer. Fitted to the live limit (2026-12-22):
+    about 2 tokens per term, plus one per UTF-8 byte of non-Latin text or one per
+    4-5 letters of English names (3.5 here, to stay on the safe side). Invented
+    names can cost more, so transcribe_file() also handles a rejection.
+    """
+    ascii_chars = sum(c.isascii() and not c.isspace() for c in term)
+    other_bytes = sum(len(c.encode("utf-8")) for c in term if not c.isascii())
+    return 2 + ascii_chars / 3.5 + other_bytes
+
+
+def fit_keyterms(keyterms: List[str], limit: float = KEYTERM_TOKEN_LIMIT) -> List[str]:
+    """Longest leading part of the list that fits the token limit."""
+    total = 0.0
+    for i, term in enumerate(keyterms):
+        total += estimate_keyterm_tokens(term)
+        if total > limit:
+            return keyterms[:i]
+    return keyterms
+
+
 # deepgram-sdk 7.x defaults every request to a 60 s timeout, which a feature-length upload
 # plus transcription can exceed. Override with DEEPGRAM_TIMEOUT (seconds).
 # Codec for extracted audio sent to the ASR engine: "flac" (default, lossless) or "mp3" (smaller uploads).
@@ -949,7 +979,14 @@ def transcribe_file(
 
     # Keyterm prompting is a Nova-3 feature (all Nova-3 languages)
     if keyterms and "nova-3" in model:
-        opts["keyterm"] = keyterms
+        opts["keyterm"] = fit_keyterms(keyterms)
+        if len(opts["keyterm"]) < len(keyterms):
+            logger.warning(
+                "Keyterm list is over Deepgram's %d-token limit: using the first %d of %d",
+                KEYTERM_TOKEN_LIMIT,
+                len(opts["keyterm"]),
+                len(keyterms),
+            )
 
     # Optional features: only sent when enabled, to keep request URLs minimal
     flags = {
@@ -985,7 +1022,27 @@ def transcribe_file(
     if diarize:
         opts["diarize_model"] = DIARIZE_MODEL
 
-    return client.listen.v1.media.transcribe_file(request=buf, **opts)
+    for attempt in range(_KEYTERM_LIMIT_RETRIES + 1):
+        try:
+            return client.listen.v1.media.transcribe_file(request=buf, **opts)
+        except Exception as e:
+            # The token count is an estimate; a shorter list beats a failed job.
+            terms = opts.get("keyterm")
+            details = f"{e} {getattr(e, 'body', '')}"
+            if (
+                not terms
+                or _KEYTERM_LIMIT_ERROR not in details
+                or attempt == _KEYTERM_LIMIT_RETRIES
+            ):
+                raise
+            opts["keyterm"] = terms[: len(terms) * 4 // 5]
+            logger.warning(
+                "Deepgram rejected %d keyterms as over its limit: retrying with %d",
+                len(terms),
+                len(opts["keyterm"]),
+            )
+            if not opts["keyterm"]:
+                del opts["keyterm"]
 
 
 def response_to_dict(resp) -> dict:
