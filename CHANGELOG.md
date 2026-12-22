@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- **Episode guest names as keyterms** (`EPISODE_GUESTS`, off by default). The worker looks up
+  the guest cast of the episode being transcribed on TVmaze and adds the character names for
+  that request only. In a nine-video test, episode guests and looked-up show lists together
+  got 86.7% of names right, against 84.6% for the generator alone.
+
 ### Changed
 - The keyterm prompt no longer tells the model to search sources it cannot reach, and no
   longer asks for at least 20 terms. It asks only for terms the model is confident about.
@@ -15,6 +21,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Keyterm lists over Deepgram's 500-token limit no longer fail the transcription. They are
   trimmed from the end, and generated terms never push out ones you added yourself.
 - Auto-saving keyterms no longer adds one episode's title terms to the whole show's list.
+- Quality tags such as `WEBRip-1080p` are no longer sent as episode-title keyterms.
+- One generated term longer than six words no longer discards the whole list.
 
 ## [3.5.0] - 2026-12-18
 

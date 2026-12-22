@@ -27,6 +27,7 @@ from core.asr_engine import (
     WhisperEngine,
     whisper_available,
 )
+from core.episode_guests import episode_guest_keyterms, episode_guests_enabled
 from core.gap_fill import gap_fill_srt, should_gap_fill
 from core.media_metadata import episode_title_keyterms, extract_media_metadata
 from core.srt_writer import (
@@ -275,11 +276,19 @@ def transcribe_task(
     # never end up in the whole show's list. They go first because an over-long
     # list is trimmed from the end.
     show_keyterms = keyterms
-    title_terms = episode_title_keyterms(extract_media_metadata(vp))
+    media = extract_media_metadata(vp)
+    title_terms = episode_title_keyterms(media)
     if title_terms:
         known = {t.lower() for t in title_terms}
         keyterms = title_terms + [k for k in keyterms or [] if k.lower() not in known]
         logger.info("Added episode-title keyterms: %s", title_terms)
+    # Guests go last: main characters matter more if the list has to be trimmed
+    if episode_guests_enabled():
+        known = {k.lower() for k in keyterms or []}
+        guests = [g for g in episode_guest_keyterms(media) if g.lower() not in known]
+        if guests:
+            keyterms = list(keyterms or []) + guests
+            logger.info("Added episode guest keyterms: %s", guests)
 
     audio_tmp = None
     try:

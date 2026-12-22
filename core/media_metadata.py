@@ -93,6 +93,13 @@ def extract_media_metadata(video_path: Path) -> MediaMetadata:
         return _extract_movie_metadata(video_path, path_parts, filename)
 
 
+# Release quality after an episode title: "WEBRip-1080p", "Bluray-2160p", "HDTV-720p", "DVD"
+_QUALITY_RE = re.compile(
+    r"\s+(?:(?:WEB[- ]?DL|WEB[- ]?Rip|Blu-?Ray|B[DR]-?Rip|DVD-?Rip|HD-?Rip|HDTV|SDTV|\d{3,4}[pi])\b.*|DVD)$",
+    re.IGNORECASE,
+)
+
+
 def _extract_tv_metadata(video_path: Path, path_parts: tuple, filename: str) -> MediaMetadata:
     """
     Extract metadata for TV show episodes.
@@ -135,12 +142,7 @@ def _extract_tv_metadata(video_path: Path, path_parts: tuple, filename: str) -> 
         if title_match:
             episode_title = title_match.group(1).strip()
             # Remove any trailing quality markers
-            episode_title = re.sub(
-                r"\s+(WEBDL|BluRay|WEB-DL|HDTV|1080p|720p|480p).*$",
-                "",
-                episode_title,
-                flags=re.IGNORECASE,
-            )
+            episode_title = _QUALITY_RE.sub("", episode_title)
 
     return MediaMetadata(
         media_type="tv",
@@ -253,6 +255,11 @@ _CODE_RE = re.compile(r"\b(?=[\w-]*\d)(?=[\w-]*[A-Z])[A-Z0-9][\w-]*\b|\b[A-Z]{2,
 MAX_TITLE_KEYTERMS = 5
 
 
+def is_generic_episode_title(title: Optional[str]) -> bool:
+    """True for a missing title or a placeholder like "Episode 5"."""
+    return not (title or "").strip() or bool(re.fullmatch(r"(?i)episode\s*\d+", title.strip()))
+
+
 def episode_title_keyterms(metadata: MediaMetadata) -> list:
     """
     Keyterms from an episode title, for names a show-wide list misses (guest
@@ -263,7 +270,7 @@ def episode_title_keyterms(metadata: MediaMetadata) -> list:
     ("KSGY-95", "PI2A").
     """
     title = (metadata.episode_title or "").strip()
-    if not title or re.fullmatch(r"(?i)episode\s*\d+", title):
+    if is_generic_episode_title(title):
         return []
     terms = [title]
     terms += _POSSESSIVE_NAME_RE.findall(title)

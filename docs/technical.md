@@ -386,6 +386,7 @@ See `examples/video-list-example.txt` for a complete example.
 | `SUBTITLE_STUTTERS` | `verbatim` | `verbatim` keeps repeated function words, written "I-I-I" when unpunctuated; `clean` collapses them ("I, I, I want" → "I want"). Emphatic repeats ("No, no, no.") are always kept |
 | `MUSIC_MARKERS` | `on` | `-local` image, web/worker: wrap sung cues in ♪ using the bundled YAMNet audio classifier (~30 s per episode). Off when the model is absent (lean image) |
 | `SHOT_CHANGES` | `off` | Web/worker: snap cue edges within 0.5 s of a scene cut onto it (Netflix timing). Decodes the video, ~2-3 min per 30 min episode on 2 cores |
+| `EPISODE_GUESTS` | `off` | Web/worker: look up the episode's guest cast on [TVmaze](https://www.tvmaze.com) (data CC BY-SA) and add the character names as keyterms for that episode only. Used only when show name, year and episode title all match; a failed lookup is skipped. Sends show titles to tvmaze.com |
 | `SPEAKER_LABELS` | `0` | Set to `1` to embed `[speaker N]` tags in subtitle cues (cloud engine; off by default since v3) |
 
 #### Feature Toggles

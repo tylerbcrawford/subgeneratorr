@@ -230,6 +230,7 @@ Two values are required; everything else has sensible defaults.
 | `SUBTITLE_STUTTERS` | `verbatim` (stutters kept, "I-I-I") or `clean` (collapsed) | `verbatim` |
 | `MUSIC_MARKERS` | `-local` image: mark sung lyrics with ♪ | `on` |
 | `SHOT_CHANGES` | Snap subtitle edges to scene cuts (decodes the video: slower) | `off` |
+| `EPISODE_GUESTS` | Add each TV episode's guest characters as keyterms, from [TVmaze](https://www.tvmaze.com) (CC BY-SA). Sends show titles to tvmaze.com | `off` |
 | `LANGUAGE` | Language code, or `auto` / `multi` | `en` |
 | `ENABLE_TRANSCRIPT` | Generate speaker-labeled transcripts | `0` |
 | `PROFANITY_FILTER` | `off` or `on` — masks profanity with asterisks | `off` |

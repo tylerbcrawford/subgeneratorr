@@ -193,8 +193,13 @@ def _parse_list_line(line: str) -> Optional[List[str]]:
         words = len(segments[0].split())
         if words > _MAX_SINGLE_TERM_WORDS or (words >= 3 and segments[0].endswith(".")):
             return None
-    elif any(len(s.split()) > _MAX_TERM_WORDS for s in segments):
-        return None
+    else:
+        # One over-long name must not cost the whole list: drop it. Prose is
+        # mostly long segments, so more than 1 in 5 marks the line as prose.
+        short = [s for s in segments if len(s.split()) <= _MAX_TERM_WORDS]
+        if (len(segments) - len(short)) * 5 > len(segments):
+            return None
+        segments = short
     return [s for s in segments if s and len(s) <= _MAX_TERM_CHARS]
 
 

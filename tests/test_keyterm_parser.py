@@ -151,3 +151,8 @@ def test_every_provider_gets_the_no_caveats_system_prompt(monkeypatch):
     assert seen["system_prompt"] == keyterm_search.KEYTERM_SYSTEM_PROMPT
     assert "caveats" in seen["system_prompt"]
     assert result["keyterms"][-1] == "warrior"
+
+
+def test_one_overlong_name_does_not_discard_the_list():
+    text = "Enid, Rebecca, Seymour, Josh, Norman, R. Crumb & His Cheap Suit Serenaders, Buzzcocks"
+    assert parse(text) == ["Enid", "Rebecca", "Seymour", "Josh", "Norman", "Buzzcocks"]

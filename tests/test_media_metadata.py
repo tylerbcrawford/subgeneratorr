@@ -102,3 +102,10 @@ def test_title_keyterms_codes():
 def test_title_keyterms_generic_title_ignored():
     assert _title_terms("Party Down - S03E05 - Episode 5.mkv") == []
     assert _title_terms("Party Down - S03E05.mkv") == []
+
+
+def test_quality_tags_never_become_title_keyterms():
+    for tag in ("WEBRip-1080p", "WEBDL-1080p", "Bluray-2160p", "HDTV-720p", "WEB-DL", "DVD"):
+        assert _title_terms(f"Party Down - S01E08 - Celebrate Ricky Sargulesh {tag}.mkv") == [
+            "Celebrate Ricky Sargulesh"
+        ]
