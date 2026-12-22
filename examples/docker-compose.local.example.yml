@@ -11,7 +11,7 @@
 #   2. Save .env.example as .env and set MEDIA_PATH (DEEPGRAM_API_KEY optional)
 #   3. docker compose up -d    (Web UI at http://localhost:5000)
 #
-# Pin a release with SUBGENERATORR_VERSION=3.5.0 in .env (default: latest).
+# Pin a release with SUBGENERATORR_VERSION=3.6.0 in .env (default: latest).
 # Working from a clone? `docker compose up -d --build` builds from source instead.
 #
 # Expectations vs the cloud engine:
@@ -125,6 +125,7 @@ services:
       MEDIA_ROOT: /media
       LOG_ROOT: /logs
       DEFAULT_LANGUAGE: ${DEFAULT_LANGUAGE:-en}
+      EPISODE_GUESTS: ${EPISODE_GUESTS:-off}  # on = add guest character names from tvmaze.com as keyterms (sends show titles there)
       OLLAMA_HOST: ${OLLAMA_HOST:-}
       OLLAMA_TIMEOUT: ${OLLAMA_TIMEOUT:-600}
       OLLAMA_THINKING_HEADROOM: ${OLLAMA_THINKING_HEADROOM:-8192}  # extra tokens so thinking models (qwen3) can answer

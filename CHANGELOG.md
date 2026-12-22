@@ -7,11 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [3.6.0] - 2026-12-22
+
+Keyterm reliability release: over-long lists no longer fail a transcription, generated lists
+are less likely to contain invented names, and guest characters can be added per episode.
+
 ### Added
 - **Episode guest names as keyterms** (`EPISODE_GUESTS`, off by default). The worker looks up
   the guest cast of the episode being transcribed on TVmaze and adds the character names for
-  that request only. In a nine-video test, episode guests and looked-up show lists together
-  got 86.7% of names right, against 84.6% for the generator alone.
+  that request only. Names are used only when the show, year and episode title all match, and a
+  failed lookup never stops a transcription. It sends show titles to tvmaze.com.
 
 ### Changed
 - The keyterm prompt no longer tells the model to search sources it cannot reach, and no
@@ -517,7 +522,8 @@ Initial public release.
 - **Path traversal protection**: Input validation on file paths to prevent directory escape
 - **Error path hardening**: Removed bare excepts, added timeout guards, and safe handling of empty API responses
 
-[Unreleased]: https://github.com/tylerbcrawford/subgeneratorr/compare/v3.5.0...HEAD
+[Unreleased]: https://github.com/tylerbcrawford/subgeneratorr/compare/v3.6.0...HEAD
+[3.6.0]: https://github.com/tylerbcrawford/subgeneratorr/compare/v3.5.0...v3.6.0
 [3.5.0]: https://github.com/tylerbcrawford/subgeneratorr/compare/v3.4.0...v3.5.0
 [3.4.0]: https://github.com/tylerbcrawford/subgeneratorr/compare/v3.3.1...v3.4.0
 [3.3.1]: https://github.com/tylerbcrawford/subgeneratorr/compare/v3.3.0...v3.3.1

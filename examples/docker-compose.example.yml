@@ -6,7 +6,7 @@
 #   2. Save .env.example as .env and set your DEEPGRAM_API_KEY and MEDIA_PATH
 #   3. docker compose up -d    (Web UI at http://localhost:5000)
 #
-# Pin a release with SUBGENERATORR_VERSION=3.5.0 in .env (default: latest).
+# Pin a release with SUBGENERATORR_VERSION=3.6.0 in .env (default: latest).
 # Working from a clone? `docker compose up -d --build` builds from source instead.
 #
 # CLI usage:
@@ -107,6 +107,7 @@ services:
       LOG_ROOT: /logs
       DEFAULT_MODEL: ${DEFAULT_MODEL:-nova-3}
       DEFAULT_LANGUAGE: ${DEFAULT_LANGUAGE:-en}
+      EPISODE_GUESTS: ${EPISODE_GUESTS:-off}  # on = add guest character names from tvmaze.com as keyterms (sends show titles there)
       ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
       OPENAI_API_KEY: ${OPENAI_API_KEY:-}
       GEMINI_API_KEY: ${GEMINI_API_KEY:-}
